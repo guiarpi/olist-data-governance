@@ -1,0 +1,71 @@
+# Data contract — mart_customer_segments
+
+contract:
+  name: mart_customer_segments
+  version: "1.0.0"
+  status: active
+  source_repo: guiarpi/olist-data-platform
+  source_path: dbt/models/marts/mart_customer_segments.sql
+  owner:
+    team: Data Science / Growth
+    contact: guilherme.arpi@gmail.com
+
+description: >
+  Customer-grain RFM (recency, frequency, monetary) segmentation. One row
+  per customer_unique_id. Used for retention/marketing targeting.
+
+grain: customer_unique_id
+
+schema:
+  - column: customer_unique_id
+    type: VARCHAR
+    nullable: false
+    constraints: [unique, not_null]
+    pii: pseudonymous
+  - column: recency_days
+    type: INTEGER
+    nullable: false
+  - column: frequency
+    type: INTEGER
+    nullable: false
+  - column: monetary_value
+    type: DECIMAL(10,2)
+    nullable: false
+  - column: r_score
+    type: INTEGER
+    nullable: false
+    constraints:
+      - accepted_values: [1, 2, 3, 4, 5]
+  - column: f_score
+    type: INTEGER
+    nullable: false
+    constraints:
+      - accepted_values: [1, 2, 3, 4, 5]
+  - column: m_score
+    type: INTEGER
+    nullable: false
+    constraints:
+      - accepted_values: [1, 2, 3, 4, 5]
+  - column: customer_segment
+    type: VARCHAR
+    nullable: false
+    constraints:
+      - accepted_values: [champions, loyal, promising, at_risk, lost, potential_loyalist]
+    notes: >
+      Business rule label derived from r/f/m scores. Recomputed on every
+      refresh — a customer's segment can change run to run as their
+      recency/frequency/spend shifts.
+
+sla:
+  freshness: "Refreshed on every upstream dbt run (illustrative: daily batch)."
+  availability_target: "99% of scheduled runs complete successfully."
+  breaking_change_notice: "2 weeks minimum. Segment label logic changes should be versioned (bump contract version) since downstream marketing lists key off customer_segment."
+
+consumers:
+  - team: Growth / Retention marketing
+  - team: Analytics / BI dashboards
+  - project: olist-data-governance (this repo)
+
+privacy_note: >
+  customer_unique_id is a pseudonymous identifier only — no name, email, or
+  direct contact info flows into this table. See privacy/gdpr_annotations.md.

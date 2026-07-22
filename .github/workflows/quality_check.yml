@@ -1,0 +1,57 @@
+name: Governance checks
+
+# Rebuilds Project 1's marts from its committed sample data, then runs this
+# repo's quality scorecard against them. Cross-repo on purpose: this repo
+# governs olist-data-platform's output, it doesn't duplicate it.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  scorecard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout olist-data-governance
+        uses: actions/checkout@v4
+        with:
+          path: olist-data-governance
+
+      - name: Checkout olist-data-platform
+        uses: actions/checkout@v4
+        with:
+          repository: guiarpi/olist-data-platform
+          path: olist-data-platform
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -r olist-data-platform/requirements.txt
+          pip install -r olist-data-governance/requirements.txt
+
+      - name: Build Project 1's marts from sample data
+        working-directory: olist-data-platform
+        env:
+          OLIST_RAW_DIR: data/sample
+        run: |
+          python ingestion/load_olist.py
+          cd dbt && dbt build
+
+      - name: Run quality scorecard
+        working-directory: olist-data-governance
+        env:
+          OLIST_DB_PATH: ${{ github.workspace }}/olist-data-platform/data/olist.duckdb
+        run: python governance/quality_scorecard/run_scorecard.py
+
+      - name: Upload scorecard report
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-scorecard
+          path: olist-data-governance/governance/quality_scorecard/scorecard.html

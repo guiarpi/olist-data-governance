@@ -1,0 +1,55 @@
+# Data contract — mart_seller_performance
+
+contract:
+  name: mart_seller_performance
+  version: "1.0.0"
+  status: active
+  source_repo: guiarpi/olist-data-platform
+  source_path: dbt/models/marts/mart_seller_performance.sql
+  owner:
+    team: Marketplace Operations
+    contact: guilherme.arpi@gmail.com
+
+description: >
+  Seller-grain aggregate table. One row per seller_id. Used for revenue
+  tiering and identifying at-risk sellers (poor reviews or late delivery).
+
+grain: seller_id
+
+schema:
+  - column: seller_id
+    type: VARCHAR
+    nullable: false
+    constraints: [unique, not_null]
+  - column: total_orders
+    type: INTEGER
+    nullable: false
+  - column: gross_revenue
+    type: DECIMAL(10,2)
+    nullable: false
+  - column: late_delivery_pct
+    type: DECIMAL(5,2)
+    nullable: true
+    notes: "Null if the seller has zero delivered orders (avoid divide-by-zero downstream)."
+  - column: avg_review_score
+    type: DECIMAL(3,2)
+    nullable: true
+  - column: revenue_tier
+    type: VARCHAR
+    nullable: false
+    constraints:
+      - accepted_values: [platinum, gold, silver, bronze]
+  - column: is_at_risk
+    type: BOOLEAN
+    nullable: false
+    notes: "True if avg_review_score < 3.0 OR late_delivery_pct > 20. Business rule, not a data quality flag."
+
+sla:
+  freshness: "Refreshed on every upstream dbt run (illustrative: daily batch)."
+  availability_target: "99% of scheduled runs complete successfully."
+  breaking_change_notice: "2 weeks minimum before removing or retyping a column, given this feeds seller-facing risk scoring."
+
+consumers:
+  - team: Marketplace Operations (seller risk review)
+  - team: Analytics / BI dashboards
+  - project: olist-data-governance (this repo)
