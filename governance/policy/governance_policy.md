@@ -6,9 +6,8 @@ extension to the governance artefacts in this repo.*
 
 ## 1. Ownership
 
-Every table has exactly one accountable owning team (see
-`governance/data_dictionary.md` and each `data_contracts/*.yml` for the
-current assignment):
+Every table has exactly one accountable owning team (recorded in each
+`data_contracts/*.yml` and shown in the generated `governance/data_dictionary.md`):
 
 | Table | Owner | Backup contact |
 |---|---|---|
@@ -20,6 +19,10 @@ The owning team is responsible for: the table's data contract staying
 accurate, responding to quality incidents, and approving/rejecting proposed
 schema changes.
 
+The **encarregado** (data protection officer under LGPD Art. 41) is the
+contact for data subjects and the ANPD, and signs off privacy classifications
+(section 4). In this portfolio project every role is held by the repo owner.
+
 ## 2. How a new consumer requests access or a schema change
 
 1. Open an issue in `olist-data-platform` tagged `data-request` describing
@@ -28,7 +31,7 @@ schema changes.
    request more context.
 3. If approved and it's a **breaking change** (column removed/retyped,
    grain changed), the owner bumps the contract version, updates the YAML
-   in `governance/data_contracts/`, and gives consumers the notice window
+   in `governance/data_contracts/` (with a `changelog` entry), and gives consumers the notice window
    defined in that table's contract (minimum 2 weeks) before shipping.
 4. **Non-breaking additions** (new nullable column, new table) can ship
    without a notice window, but still require a contract update in the same
@@ -36,9 +39,10 @@ schema changes.
 
 ## 3. Escalation path for data quality incidents
 
-1. **Detect**: the scorecard (`governance/quality_scorecard/run_scorecard.py`)
-   should run on a schedule; a score drop below grade B (90%) on any table
-   is an incident.
+1. **Detect**: CI (`.github/workflows/quality_check.yml`) rebuilds the marts
+   and runs the contract validator and the scorecard on every push and pull
+   request. A contract violation, a table below grade B (90%), or any failed
+   business rule fails the run, and that is an incident.
 2. **Triage**: the owning team investigates within 1 business day — is it a
    real upstream issue (source data changed) or a pipeline bug?
 3. **Communicate**: post the finding (even if still investigating) to
@@ -56,14 +60,18 @@ from:
 - The owning team (technical accuracy of the schema/SLA).
 - Whoever holds the "privacy review" role for that dataset, if any column
   is flagged non-`None` in the PII classification — confirming the
-  classification and lawful basis in `governance/privacy/gdpr_annotations.md`
+  classification and legal basis in `governance/privacy/privacy_annotations.md`
   are still accurate for the new table.
 
 ## 5. Review cadence
 
-- Data dictionary and contracts: reviewed each time the source dbt models
-  change (enforced by CI, not just calendar-based).
-- GDPR/privacy annotations: reviewed at minimum every 6 months, or
-  immediately if a new PII-adjacent column is added.
+- Contracts: enforced by CI. `governance/tools/validate_contracts.py` fails
+  when the built marts drift from a contract (missing or undeclared column,
+  type change, NULLs, duplicates, unexpected values). So a model change that
+  isn't reflected in its contract can't pass unnoticed.
+- Data dictionary: generated from the contracts
+  (`governance/tools/generate_dictionary.py`). CI fails if it is stale.
+- Privacy annotations: reviewed at least every 6 months, or immediately when
+  a column with a non-`none` PII class is added.
 - This policy document itself: reviewed annually or when the ownership
   table in §1 changes.
