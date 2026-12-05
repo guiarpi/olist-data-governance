@@ -1,14 +1,13 @@
 # Data Lineage Map
 
 Full column-level lineage lives in `olist-data-platform`'s generated dbt
-docs (`dbt docs generate && dbt docs serve` in that repo — screenshot it for
-your CV/LinkedIn, it's the most impressive artifact this project produces).
+docs (`dbt docs generate && dbt docs serve` in that repo).
 This doc gives the governance-relevant view: where each mart's data comes
 from, and where this repo's artefacts sit relative to it.
 
 ```mermaid
 flowchart TB
-    subgraph P1["olist-data-platform (Project 1)"]
+    subgraph P1["olist-data-platform"]
         raw[(raw schema\n8 Olist source tables)]
         stg[staging views]
         int[intermediate\nephemeral rollups]
@@ -35,7 +34,7 @@ flowchart TB
 annotations, and policy are *documentation about* the marts — static
 artefacts that need to stay in sync with the pipeline but don't execute
 against it. The quality scorecard is the one governance artefact that
-actually *queries* the live DuckDB file produced by Project 1 — it's an
+actually *queries* the live DuckDB file produced by olist-data-platform — it's an
 audit, not just documentation.
 
 ## Why lineage matters for governance

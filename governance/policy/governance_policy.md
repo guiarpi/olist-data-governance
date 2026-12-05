@@ -12,9 +12,9 @@ current assignment):
 
 | Table | Owner | Backup contact |
 |---|---|---|
-| mart_orders | Analytics Engineering | guilherme.arpi@gmail.com |
-| mart_seller_performance | Marketplace Operations | guilherme.arpi@gmail.com |
-| mart_customer_segments | Data Science / Growth | guilherme.arpi@gmail.com |
+| mart_orders | Analytics Engineering | @guiarpi (GitHub) |
+| mart_seller_performance | Marketplace Operations | @guiarpi (GitHub) |
+| mart_customer_segments | Data Science / Growth | @guiarpi (GitHub) |
 
 The owning team is responsible for: the table's data contract staying
 accurate, responding to quality incidents, and approving/rejecting proposed
