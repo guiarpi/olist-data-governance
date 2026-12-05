@@ -1,8 +1,9 @@
 name: Governance checks
 
-# Rebuilds olist-data-platform's marts from its committed sample data, then runs this
-# repo's quality scorecard against them. Cross-repo on purpose: this repo
-# governs olist-data-platform's output, it doesn't duplicate it.
+# Rebuilds olist-data-platform's marts from its committed sample data, then
+# enforces this repo's data contracts and runs the quality scorecard against
+# them. Cross-repo on purpose: this repo governs olist-data-platform's output,
+# it doesn't duplicate it. Any step failing fails the run (= a quality incident).
 
 on:
   push:
@@ -10,6 +11,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly: catches upstream platform changes
 
 jobs:
   scorecard:
@@ -44,6 +47,20 @@ jobs:
           python ingestion/load_olist.py
           cd dbt && dbt build
 
+      - name: Unit tests (contract validator)
+        working-directory: olist-data-governance
+        run: python -m unittest discover -s tests
+
+      - name: Data dictionary is in sync with contracts
+        working-directory: olist-data-governance
+        run: python governance/tools/generate_dictionary.py --check
+
+      - name: Enforce data contracts
+        working-directory: olist-data-governance
+        env:
+          OLIST_DB_PATH: ${{ github.workspace }}/olist-data-platform/data/olist.duckdb
+        run: python governance/tools/validate_contracts.py
+
       - name: Run quality scorecard
         working-directory: olist-data-governance
         env:
@@ -51,6 +68,7 @@ jobs:
         run: python governance/quality_scorecard/run_scorecard.py
 
       - name: Upload scorecard report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: quality-scorecard

@@ -1,71 +1,138 @@
-# Data contract — mart_customer_segments
+# Data contract: mart_customer_segments
+# What consumers can rely on for this table. Enforced in CI by
+# governance/tools/validate_contracts.py against the built marts; the data
+# dictionary is generated from these files. Breaking changes need a version
+# bump and the notice window below (see governance/policy/governance_policy.md).
 
 contract:
   name: mart_customer_segments
-  version: "1.0.0"
+  version: 2.0.0
   status: active
   source_repo: guiarpi/olist-data-platform
   source_path: dbt/models/marts/mart_customer_segments.sql
   owner:
     team: Data Science / Growth
-    contact: "@guiarpi (GitHub)"
-
-description: >
-  Customer-grain RFM (recency, frequency, monetary) segmentation. One row
-  per customer_unique_id. Used for retention/marketing targeting.
-
+    contact: '@guiarpi (GitHub)'
+description: Customer-grain RFM table. One row per customer_unique_id with at least one delivered order.
+  Used for retention and second-order conversion targeting.
 grain: customer_unique_id
-
 schema:
-  - column: customer_unique_id
-    type: VARCHAR
-    nullable: false
-    constraints: [unique, not_null]
-    pii: pseudonymous
-  - column: recency_days
-    type: INTEGER
-    nullable: false
-  - column: frequency
-    type: INTEGER
-    nullable: false
-  - column: monetary_value
-    type: DECIMAL(10,2)
-    nullable: false
-  - column: r_score
-    type: INTEGER
-    nullable: false
-    constraints:
-      - accepted_values: [1, 2, 3, 4, 5]
-  - column: f_score
-    type: INTEGER
-    nullable: false
-    constraints:
-      - accepted_values: [1, 2, 3, 4, 5]
-  - column: m_score
-    type: INTEGER
-    nullable: false
-    constraints:
-      - accepted_values: [1, 2, 3, 4, 5]
-  - column: customer_segment
-    type: VARCHAR
-    nullable: false
-    constraints:
-      - accepted_values: [champions, loyal, promising, at_risk, lost, potential_loyalist]
-    notes: >
-      Business rule label derived from r/f/m scores. Recomputed on every
-      refresh — a customer's segment can change run to run as their
-      recency/frequency/spend shifts.
-
+- column: customer_unique_id
+  type: VARCHAR
+  nullable: false
+  unique: true
+  pii: pseudonymous
+  description: Person-level customer key (primary key).
+- column: recency_days
+  type: BIGINT
+  nullable: false
+  min: 0
+  pii: none
+  description: Days from the customer's last delivered order to the last delivered order in the dataset.
+- column: frequency
+  type: BIGINT
+  nullable: false
+  pii: none
+  description: Number of delivered orders.
+- column: monetary_value
+  type: DECIMAL(38,2)
+  nullable: false
+  min: 0
+  pii: none
+  description: Sum of order_gross_value over delivered orders (BRL).
+- column: r_score
+  type: BIGINT
+  nullable: false
+  accepted_values:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  pii: none
+  description: Recency quintile, 5 = most recent.
+- column: f_score
+  type: INTEGER
+  nullable: false
+  accepted_values:
+  - 1
+  - 2
+  - 3
+  pii: none
+  description: Frequency band, 1 = one order, 2 = two orders, 3 = three or more.
+- column: m_score
+  type: BIGINT
+  nullable: false
+  accepted_values:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  pii: none
+  description: Monetary quintile, 5 = highest spend.
+- column: rfm_total
+  type: BIGINT
+  nullable: true
+  pii: none
+  description: r_score + f_score + m_score (range 3-13).
+- column: is_repeat_customer
+  type: BOOLEAN
+  nullable: false
+  pii: none
+  description: True when frequency >= 2.
+- column: customer_segment
+  type: VARCHAR
+  nullable: false
+  accepted_values:
+  - champions
+  - loyal
+  - at_risk
+  - recent_one_time
+  - cooling_one_time
+  - lapsed_high_value
+  - lost
+  pii: none
+  description: 'Repeat buyers: champions (r>=4), loyal (r=3), at_risk (r<=2). One-time buyers: recent_one_time
+    (r>=4), cooling_one_time (r=3), lapsed_high_value (r<=2, m>=4), lost (r<=2, m<=3).'
+- column: avg_review_score
+  type: DOUBLE
+  nullable: true
+  pii: none
+  description: Mean review score across the customer's delivered orders.
+- column: late_deliveries_experienced
+  type: BIGINT
+  nullable: true
+  pii: none
+  description: Delivered orders that arrived late.
+- column: first_order_at
+  type: TIMESTAMP
+  nullable: true
+  pii: none
+  description: First delivered order timestamp.
+- column: last_order_at
+  type: TIMESTAMP
+  nullable: true
+  pii: none
+  description: Latest delivered order timestamp.
 sla:
-  freshness: "Refreshed on every upstream dbt run (illustrative: daily batch)."
-  availability_target: "99% of scheduled runs complete successfully."
-  breaking_change_notice: "2 weeks minimum. Segment label logic changes should be versioned (bump contract version) since downstream marketing lists key off customer_segment."
-
+  freshness: 'Refreshed on every upstream dbt run (illustrative: daily batch).'
+  availability_target: 99% of scheduled runs complete successfully.
+  breaking_change_notice: '2 weeks minimum. Segment label or rule changes bump the major version: downstream
+    marketing lists key off customer_segment.'
 consumers:
-  - team: Growth / Retention marketing
-  - team: Analytics / BI dashboards
-  - project: olist-data-governance (this repo)
-
-privacy_note: >
-  customer_unique_id is a pseudonymous identifier only — no name, email, or
-  direct contact info flows into this table. See privacy/gdpr_annotations.md.
+- team: Growth / CRM
+- team: Analytics / BI dashboards
+- project: olist-business-case
+- project: olist-product-analytics
+- project: olist-data-governance (dictionary, scorecard, contract validation)
+changelog:
+- version: 2.0.0
+  date: '2026-12-05'
+  change: Full column coverage; types corrected to the materialized DuckDB types; contract now enforced
+    in CI by governance/tools/validate_contracts.py. Segments redesigned (repeat vs one-time first; frequency
+    on fixed 1/2/3+ bins); added is_repeat_customer; recency anchored on last delivered order; monetary_value
+    on GMV basis.
+- version: 1.0.0
+  date: '2026-07-22'
+  change: Initial contract (partial schema, documentation only).

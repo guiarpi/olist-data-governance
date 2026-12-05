@@ -16,26 +16,28 @@ flowchart TB
     end
 
     subgraph P2["olist-data-governance (this repo)"]
-        dict[data_dictionary.md]
         contracts[data_contracts/*.yml]
+        validator[validate_contracts.py]
+        dict[data_dictionary.md\ngenerated]
         scorecard[quality_scorecard\nrun_scorecard.py]
-        privacy[gdpr_annotations.md]
+        privacy[privacy_annotations.md]
         policy[governance_policy.md]
     end
 
-    marts -.->|documents| dict
-    marts -.->|defines SLA for| contracts
+    contracts -->|generates| dict
+    marts -->|checked against contracts by| validator
+    contracts --> validator
     marts -->|reads live data from| scorecard
     marts -.->|classifies fields of| privacy
     contracts -.->|enforced per| policy
 ```
 
-**Note the dashed vs. solid arrows**: the dictionary, contracts, privacy
-annotations, and policy are *documentation about* the marts — static
-artefacts that need to stay in sync with the pipeline but don't execute
-against it. The quality scorecard is the one governance artefact that
-actually *queries* the live DuckDB file produced by olist-data-platform — it's an
-audit, not just documentation.
+**Solid arrows execute; dashed arrows are documentation.** The contracts are
+the single definition of each mart: the dictionary is generated from them, and
+the validator checks them against the built tables on every CI run. The
+scorecard queries the same tables for completeness, validity and business
+rules. Privacy annotations and the policy are reviewed documents (see the
+policy's review cadence).
 
 ## Why lineage matters for governance
 

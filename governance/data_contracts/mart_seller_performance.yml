@@ -1,55 +1,148 @@
-# Data contract — mart_seller_performance
+# Data contract: mart_seller_performance
+# What consumers can rely on for this table. Enforced in CI by
+# governance/tools/validate_contracts.py against the built marts; the data
+# dictionary is generated from these files. Breaking changes need a version
+# bump and the notice window below (see governance/policy/governance_policy.md).
 
 contract:
   name: mart_seller_performance
-  version: "1.0.0"
+  version: 2.0.0
   status: active
   source_repo: guiarpi/olist-data-platform
   source_path: dbt/models/marts/mart_seller_performance.sql
   owner:
     team: Marketplace Operations
-    contact: "@guiarpi (GitHub)"
-
-description: >
-  Seller-grain aggregate table. One row per seller_id. Used for revenue
-  tiering and identifying at-risk sellers (poor reviews or late delivery).
-
+    contact: '@guiarpi (GitHub)'
+description: Seller-grain aggregate table. One row per seller_id. Revenue tiering and seller risk status.
 grain: seller_id
-
 schema:
-  - column: seller_id
-    type: VARCHAR
-    nullable: false
-    constraints: [unique, not_null]
-  - column: total_orders
-    type: INTEGER
-    nullable: false
-  - column: gross_revenue
-    type: DECIMAL(10,2)
-    nullable: false
-  - column: late_delivery_pct
-    type: DECIMAL(5,2)
-    nullable: true
-    notes: "Null if the seller has zero delivered orders (avoid divide-by-zero downstream)."
-  - column: avg_review_score
-    type: DECIMAL(3,2)
-    nullable: true
-  - column: revenue_tier
-    type: VARCHAR
-    nullable: false
-    constraints:
-      - accepted_values: [platinum, gold, silver, bronze]
-  - column: is_at_risk
-    type: BOOLEAN
-    nullable: false
-    notes: "True if avg_review_score < 3.0 OR late_delivery_pct > 20. Business rule, not a data quality flag."
-
+- column: seller_id
+  type: VARCHAR
+  nullable: false
+  unique: true
+  pii: pseudonymous
+  pii_note: Sellers can be sole traders (MEI), i.e. natural persons under LGPD.
+  description: Seller identifier (primary key).
+- column: total_orders
+  type: BIGINT
+  nullable: false
+  pii: none
+  description: Distinct orders containing at least one of the seller's items (all statuses).
+- column: total_items_sold
+  type: BIGINT
+  nullable: true
+  pii: none
+  description: Order items sold (all statuses).
+- column: gross_revenue
+  type: DECIMAL(38,2)
+  nullable: false
+  min: 0
+  pii: none
+  description: item_revenue + freight_revenue across all order statuses (BRL). Reconciles exactly to total
+    order GMV.
+- column: item_revenue
+  type: DECIMAL(38,2)
+  nullable: false
+  pii: none
+  description: Sum of item prices (BRL), excluding freight.
+- column: freight_revenue
+  type: DECIMAL(38,2)
+  nullable: false
+  pii: none
+  description: Sum of freight charged on the seller's items (BRL).
+- column: avg_item_price
+  type: DOUBLE
+  nullable: true
+  pii: none
+  description: Mean item price (BRL).
+- column: delivered_orders
+  type: BIGINT
+  nullable: false
+  pii: none
+  description: Distinct delivered orders.
+- column: late_deliveries
+  type: BIGINT
+  nullable: false
+  pii: none
+  description: Delivered orders that arrived after the estimated date.
+- column: late_delivery_pct
+  type: DOUBLE
+  nullable: true
+  pii: none
+  description: 100 * late_deliveries / delivered_orders. NULL when the seller has no delivered orders.
+- column: avg_review_score
+  type: DOUBLE
+  nullable: true
+  pii: none
+  description: Mean review score over the seller's reviewed orders (one review per order). NULL when unreviewed.
+- column: negative_review_count
+  type: BIGINT
+  nullable: true
+  pii: none
+  description: Reviewed orders with score <= 2.
+- column: first_sale_at
+  type: TIMESTAMP
+  nullable: true
+  pii: none
+  description: First order timestamp.
+- column: last_sale_at
+  type: TIMESTAMP
+  nullable: true
+  pii: none
+  description: Latest order timestamp.
+- column: seller_city
+  type: VARCHAR
+  nullable: true
+  pii: indirect
+  pii_note: Combined with seller_id, may locate a sole-trader seller.
+  description: Seller city.
+- column: seller_state
+  type: VARCHAR
+  nullable: true
+  pii: indirect
+  description: Seller state (UF).
+- column: revenue_tier
+  type: VARCHAR
+  nullable: false
+  accepted_values:
+  - platinum
+  - gold
+  - silver
+  - bronze
+  pii: none
+  description: platinum / gold / silver / bronze by gross_revenue thresholds.
+- column: risk_status
+  type: VARCHAR
+  nullable: false
+  accepted_values:
+  - at_risk
+  - healthy
+  - insufficient_history
+  pii: none
+  description: '''insufficient_history'' when the seller has fewer delivered orders than var at_risk_min_delivered_orders;
+    otherwise ''at_risk'' when avg review score < at_risk_max_avg_review or late_delivery_pct > at_risk_min_late_pct;
+    else ''healthy''.'
+- column: is_at_risk
+  type: BOOLEAN
+  nullable: false
+  pii: none
+  description: True exactly when risk_status = 'at_risk'.
 sla:
-  freshness: "Refreshed on every upstream dbt run (illustrative: daily batch)."
-  availability_target: "99% of scheduled runs complete successfully."
-  breaking_change_notice: "2 weeks minimum before removing or retyping a column, given this feeds seller-facing risk scoring."
-
+  freshness: 'Refreshed on every upstream dbt run (illustrative: daily batch).'
+  availability_target: 99% of scheduled runs complete successfully.
+  breaking_change_notice: 2 weeks minimum before removing or retyping a column; risk-rule threshold changes
+    must bump the minor version, since they change who is flagged.
 consumers:
-  - team: Marketplace Operations (seller risk review)
-  - team: Analytics / BI dashboards
-  - project: olist-data-governance (this repo)
+- team: Marketplace Operations (seller risk review)
+- team: Analytics / BI dashboards
+- project: olist-business-case
+- project: olist-data-governance (dictionary, scorecard, contract validation)
+changelog:
+- version: 2.0.0
+  date: '2026-12-05'
+  change: Full column coverage; types corrected to the materialized DuckDB types; contract now enforced
+    in CI by governance/tools/validate_contracts.py. Added item_revenue, freight_revenue, risk_status;
+    is_at_risk now requires >= 5 delivered orders (545 -> 111 sellers).
+- version: 1.0.0
+  date: '2026-07-22'
+  change: Initial contract (partial schema, documentation only).
