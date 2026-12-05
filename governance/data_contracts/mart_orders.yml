@@ -1,81 +1,182 @@
-# Data contract — mart_orders
-# Consumers should treat this file as the source of truth for what's
-# guaranteed about this table. Breaking changes require a version bump
-# and advance notice to consumers (see governance/policy/governance_policy.md).
+# Data contract: mart_orders
+# What consumers can rely on for this table. Enforced in CI by
+# governance/tools/validate_contracts.py against the built marts; the data
+# dictionary is generated from these files. Breaking changes need a version
+# bump and the notice window below (see governance/policy/governance_policy.md).
 
 contract:
   name: mart_orders
-  version: "1.0.0"
+  version: 2.0.0
   status: active
   source_repo: guiarpi/olist-data-platform
   source_path: dbt/models/marts/mart_orders.sql
   owner:
     team: Analytics Engineering
-    contact: "@guiarpi (GitHub)"
-
-description: >
-  Order-grain fact table. One row per order_id. Primary table for revenue,
-  delivery performance, and satisfaction analysis.
-
+    contact: '@guiarpi (GitHub)'
+description: Order-grain fact table. One row per order_id, all statuses. Primary table for GMV, delivery
+  performance and satisfaction analysis.
 grain: order_id
-
 schema:
-  - column: order_id
-    type: VARCHAR
-    nullable: false
-    constraints: [unique, not_null]
-  - column: customer_id
-    type: VARCHAR
-    nullable: false
-  - column: customer_unique_id
-    type: VARCHAR
-    nullable: true
-  - column: customer_state
-    type: VARCHAR
-    nullable: true
-  - column: customer_city
-    type: VARCHAR
-    nullable: true
-  - column: order_status
-    type: VARCHAR
-    nullable: false
-    constraints:
-      - accepted_values: [delivered, shipped, canceled, unavailable, invoiced, processing, created, approved]
-  - column: is_delivered
-    type: BOOLEAN
-    nullable: false
-  - column: is_late_delivery
-    type: BOOLEAN
-    nullable: false
-  - column: ordered_at
-    type: TIMESTAMP
-    nullable: false
-  - column: delivered_at
-    type: TIMESTAMP
-    nullable: true
-    notes: "Null for orders not yet delivered or canceled."
-  - column: order_gross_value
-    type: DECIMAL(10,2)
-    nullable: true
-  - column: payment_total
-    type: DECIMAL(10,2)
-    nullable: true
-    notes: >
-      Expected to reconcile with order_gross_value within a small tolerance.
-      See assert_payments_match_order_total (warn-level test upstream) —
-      ~0.25% of orders legitimately diverge (vouchers/split payments).
-  - column: review_score
-    type: INTEGER
-    nullable: true
-    constraints:
-      - accepted_values: [1, 2, 3, 4, 5]
-
+- column: order_id
+  type: VARCHAR
+  nullable: false
+  unique: true
+  pii: none
+  description: Order identifier (primary key).
+- column: customer_id
+  type: VARCHAR
+  nullable: false
+  pii: pseudonymous
+  description: Olist customer id. Issued per order, so not a person-level key.
+- column: customer_unique_id
+  type: VARCHAR
+  nullable: false
+  pii: pseudonymous
+  description: Person-level customer key. Use this for any customer analysis.
+- column: customer_state
+  type: VARCHAR
+  nullable: true
+  pii: indirect
+  description: Customer state (UF), e.g. SP, RJ.
+- column: customer_city
+  type: VARCHAR
+  nullable: true
+  pii: indirect
+  description: Customer city.
+- column: order_status
+  type: VARCHAR
+  nullable: false
+  accepted_values:
+  - delivered
+  - shipped
+  - canceled
+  - unavailable
+  - invoiced
+  - processing
+  - created
+  - approved
+  pii: none
+  description: Olist order status.
+- column: is_delivered
+  type: BOOLEAN
+  nullable: false
+  pii: none
+  description: True when order_status = 'delivered'.
+- column: is_late_delivery
+  type: BOOLEAN
+  nullable: false
+  pii: none
+  description: True when a delivered order arrived on a calendar day after the estimated delivery date
+    (date comparison; same-day delivery is on time). Always false for non-delivered orders. Late rate
+    = late / delivered orders.
+- column: ordered_at
+  type: TIMESTAMP
+  nullable: false
+  pii: none
+  description: Purchase timestamp.
+- column: approved_at
+  type: TIMESTAMP
+  nullable: true
+  pii: none
+  description: Payment approval timestamp.
+- column: shipped_at
+  type: TIMESTAMP
+  nullable: true
+  pii: none
+  description: Handed to carrier timestamp.
+- column: delivered_at
+  type: TIMESTAMP
+  nullable: true
+  pii: none
+  description: Delivered to customer timestamp (NULL for 8 delivered orders in source).
+- column: estimated_delivery_at
+  type: TIMESTAMP
+  nullable: true
+  pii: none
+  description: Estimated delivery date promised at purchase (date, at 00:00).
+- column: days_to_deliver
+  type: BIGINT
+  nullable: true
+  pii: none
+  description: Whole days from purchase to delivery.
+- column: estimated_delivery_days
+  type: BIGINT
+  nullable: true
+  pii: none
+  description: Whole days from purchase to the estimated delivery date.
+- column: item_count
+  type: BIGINT
+  nullable: true
+  pii: none
+  description: Number of items on the order. NULL for 775 orders with no items (mostly unavailable/canceled).
+- column: items_subtotal
+  type: DECIMAL(38,2)
+  nullable: true
+  pii: none
+  description: Sum of item prices (BRL).
+- column: freight_total
+  type: DECIMAL(38,2)
+  nullable: true
+  pii: none
+  description: Sum of freight charges (BRL).
+- column: order_gross_value
+  type: DECIMAL(38,2)
+  nullable: true
+  min: 0
+  pii: none
+  description: items_subtotal + freight_total (BRL). The GMV measure.
+- column: seller_count
+  type: BIGINT
+  nullable: true
+  pii: none
+  description: Distinct sellers on the order.
+- column: payment_total
+  type: DECIMAL(38,2)
+  nullable: true
+  pii: none
+  description: Sum of payments (BRL). Differs from order_gross_value on ~0.25% of orders (vouchers, interest).
+- column: payment_method_count
+  type: BIGINT
+  nullable: true
+  pii: none
+  description: Distinct payment types used.
+- column: max_installments
+  type: INTEGER
+  nullable: true
+  pii: none
+  description: Highest installment count across the order's payments.
+- column: review_score
+  type: INTEGER
+  nullable: true
+  accepted_values:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  pii: none
+  description: Score (1-5) of the most recent review on the order; ties broken by answer timestamp then
+    review_id. NULL when the order has no review.
+- column: is_negative_review
+  type: BOOLEAN
+  nullable: true
+  pii: none
+  description: True when review_score <= 2.
 sla:
-  freshness: "Refreshed on every upstream dbt run (illustrative: daily batch in a production setting)."
-  availability_target: "99% of scheduled runs complete successfully."
-  breaking_change_notice: "2 weeks minimum before removing or retyping a column."
-
+  freshness: 'Refreshed on every upstream dbt run (illustrative: daily batch in a production setting).'
+  availability_target: 99% of scheduled runs complete successfully.
+  breaking_change_notice: 2 weeks minimum before removing or retyping a column.
 consumers:
-  - team: Analytics / BI dashboards
-  - team: Growth (feeds mart_customer_segments)
-  - project: olist-data-governance (this repo — quality scorecard, dictionary)
+- team: Analytics / BI dashboards
+- project: olist-business-case
+- project: olist-product-analytics
+- project: olist-data-governance (dictionary, scorecard, contract validation)
+changelog:
+- version: 2.0.0
+  date: '2026-12-05'
+  change: 'Full column coverage; types corrected to the materialized DuckDB types; contract now enforced
+    in CI by governance/tools/validate_contracts.py. is_late_delivery redefined: date comparison, delivered
+    orders only (late rate 8.11% -> 6.77%); review_score uses a deterministic latest-review rule.'
+- version: 1.0.0
+  date: '2026-07-22'
+  change: Initial contract (partial schema, documentation only).
