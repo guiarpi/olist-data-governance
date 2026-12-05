@@ -8,7 +8,7 @@ contract:
   source_path: dbt/models/marts/mart_seller_performance.sql
   owner:
     team: Marketplace Operations
-    contact: guilherme.arpi@gmail.com
+    contact: "@guiarpi (GitHub)"
 
 description: >
   Seller-grain aggregate table. One row per seller_id. Used for revenue

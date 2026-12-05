@@ -11,7 +11,7 @@ contract:
   source_path: dbt/models/marts/mart_orders.sql
   owner:
     team: Analytics Engineering
-    contact: guilherme.arpi@gmail.com
+    contact: "@guiarpi (GitHub)"
 
 description: >
   Order-grain fact table. One row per order_id. Primary table for revenue,

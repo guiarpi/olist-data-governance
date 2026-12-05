@@ -1,6 +1,6 @@
 name: Governance checks
 
-# Rebuilds Project 1's marts from its committed sample data, then runs this
+# Rebuilds olist-data-platform's marts from its committed sample data, then runs this
 # repo's quality scorecard against them. Cross-repo on purpose: this repo
 # governs olist-data-platform's output, it doesn't duplicate it.
 
@@ -36,7 +36,7 @@ jobs:
           pip install -r olist-data-platform/requirements.txt
           pip install -r olist-data-governance/requirements.txt
 
-      - name: Build Project 1's marts from sample data
+      - name: Build olist-data-platform's marts from sample data
         working-directory: olist-data-platform
         env:
           OLIST_RAW_DIR: data/sample

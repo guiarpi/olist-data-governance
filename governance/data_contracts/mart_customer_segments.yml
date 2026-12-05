@@ -8,7 +8,7 @@ contract:
   source_path: dbt/models/marts/mart_customer_segments.sql
   owner:
     team: Data Science / Growth
-    contact: guilherme.arpi@gmail.com
+    contact: "@guiarpi (GitHub)"
 
 description: >
   Customer-grain RFM (recency, frequency, monetary) segmentation. One row

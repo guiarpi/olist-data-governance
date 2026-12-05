@@ -31,9 +31,9 @@ olist-data-governance/
 │   └── policy/
 │       └── governance_policy.md   # ownership, escalation, contract-change process
 ├── docs/
-│   └── lineage.md                 # how this repo's artefacts map onto Project 1's dbt DAG
+│   └── lineage.md                 # how this repo's artefacts map onto olist-data-platform's dbt DAG
 └── .github/workflows/
-    └── quality_check.yml          # cross-repo CI: builds Project 1 from sample data, scores it
+    └── quality_check.yml          # cross-repo CI: builds olist-data-platform from sample data, scores it
 ```
 
 ## Data Quality Scorecard
