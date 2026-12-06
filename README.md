@@ -1,3 +1,5 @@
+**Part 2 of 6 in the [Olist data portfolio](https://guiarpi.github.io/olist-portfolio/)** · [Platform](https://github.com/guiarpi/olist-data-platform) → **Governance** → [Business case](https://github.com/guiarpi/olist-business-case) → [Product analytics](https://github.com/guiarpi/olist-product-analytics) → Power BI (in progress) → [Overview](https://guiarpi.github.io/olist-portfolio/)
+
 # olist-data-governance
 
 Governance layer for the marts produced by
@@ -6,12 +8,7 @@ data contracts **enforced in CI**, a data dictionary generated from those contra
 a quality scorecard with business-rule checks, LGPD-first privacy annotations, and a
 governance policy. This repo doesn't rebuild the pipeline. It governs its output.
 
-| Repo | What it does |
-|---|---|
-| [olist-data-platform](https://github.com/guiarpi/olist-data-platform) | dbt + DuckDB pipeline: the source of truth |
-| **olist-data-governance** (this repo) | Contracts, dictionary, quality scorecard, privacy, policy |
-| [olist-business-case](https://github.com/guiarpi/olist-business-case) | Seller growth strategy: SQL, exec summary, deck, dashboard |
-| [olist-product-analytics](https://github.com/guiarpi/olist-product-analytics) | Engagement, cohorts, experiment design, geography |
+**[See the live quality scorecard](https://guiarpi.github.io/olist-data-governance/docs/scorecard.html)** (snapshot of the latest run).
 
 ## Why this exists
 
@@ -74,7 +71,7 @@ audit fixes, it reports 12 violations, including:
 
 ## Data quality scorecard
 
-[`docs/scorecard.html`](docs/scorecard.html) is the current full-dataset snapshot.
+[`docs/scorecard.html`](docs/scorecard.html) ([live](https://guiarpi.github.io/olist-data-governance/docs/scorecard.html)) is the current full-dataset snapshot.
 All three marts grade A and all 8 business rules pass.
 
 | Dimension | What it measures |
@@ -107,7 +104,23 @@ python -m unittest discover -s tests                 # validator unit tests
 
 ## Roadmap
 
-- Publish the scorecard to GitHub Pages and keep a score history to show trends
+- Keep a score history and show trends on the published scorecard
 - Express contracts in the Open Data Contract Standard (ODCS) and/or dbt `contract: enforced`
 - RACI per table; DSAR runbook with ready-made access and erasure queries
 - dbt exposures linking marts to the business-case deck and dashboard
+
+## Olist portfolio
+
+| Part | Repo | What it is |
+|---|---|---|
+| 1 | [olist-data-platform](https://github.com/guiarpi/olist-data-platform) | ELT pipeline and dbt project (DuckDB) that builds the marts |
+| 2 | **olist-data-governance** (this repo) | Data contracts enforced in CI, generated dictionary, quality scorecard, LGPD privacy notes |
+| 3 | [olist-business-case](https://github.com/guiarpi/olist-business-case) | Seller growth case study: SQL, deck, executive summary, [live dashboard](https://guiarpi.github.io/olist-business-case/deck/dashboard.html) |
+| 4 | [olist-product-analytics](https://github.com/guiarpi/olist-product-analytics) | Segmentation, engagement, A/B test design, regional delivery |
+| 5 | Power BI dashboard | Power BI dashboard on the same marts (in progress) |
+| 6 | [olist-portfolio](https://github.com/guiarpi/olist-portfolio) | [Landing page](https://guiarpi.github.io/olist-portfolio/): how the projects connect and what they found |
+
+## License
+
+Code: MIT (see [LICENSE](LICENSE)). The Olist dataset and data derived from it are under the dataset's license,
+[CC BY-NC-SA 4.0](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce).
